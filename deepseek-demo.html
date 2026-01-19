@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepSeek API Demo - 本地AI助手 with Skills</title>
+    <link rel="stylesheet" href="deepseek-demo.css">
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 本地AI助手 + Skills 系统</h1>
+        <p class="subtitle">使用 DeepSeek API（兼容 Anthropic 协议）+ HTML5 FileSystem</p>
+        
+        <div class="info-box">
+            <strong>💡 提示：</strong> 
+            此demo使用DeepSeek的Anthropic兼容API，并支持SKILL系统。
+            你可以上传SKILL.md文件来扩展AI功能。
+            AI可以自动调用上传的Skills和文件。
+        </div>
+
+        <!-- 标签页 -->
+        <div class="tabs">
+            <button class="tab-button active" onclick="switchTab('chat')">💬 聊天</button>
+            <button class="tab-button" onclick="switchTab('skills')">📚 Skills 管理</button>
+        </div>
+
+        <!-- 聊天标签页 -->
+        <div id="chat" class="tab-content active">
+            <div class="form-group">
+                <label for="apiKey">DeepSeek API Key</label>
+                <input 
+                    type="text" 
+                    id="apiKey" 
+                    placeholder="sk-..." 
+                    value=""
+                >
+            </div>
+            
+            <div class="form-group">
+                <label for="message">输入消息</label>
+                <textarea 
+                    id="message" 
+                    placeholder="输入你的问题，例如：根据某个 Skill 帮我做一些事情"
+                >请告诉我你有哪些 Skills 可用</textarea>
+            </div>
+            
+            <div class="button-group">
+                <button class="btn-primary" id="sendBtn" onclick="sendMessage()">
+                    发送消息
+                </button>
+                <button class="btn-secondary" onclick="clearOutput()">清除对话</button>
+            </div>
+            
+            <div class="output-section">
+                <div class="output-label">🔹 响应结果</div>
+                <div class="output-box" id="output">等待输入...</div>
+                <div class="status" id="status"></div>
+            </div>
+        </div>
+
+        <!-- Skills 标签页 -->
+        <div id="skills" class="tab-content">
+            <div class="form-group">
+                <label>📦 上传 SKILL.md 文件</label>
+                <div class="file-upload" onclick="document.getElementById('skillInput').click()">
+                    <div style="font-size: 24px; margin-bottom: 8px;">📤</div>
+                    <div><strong>点击上传或拖拽 SKILL.md 文件</strong></div>
+                    <div style="font-size: 12px; color: #888; margin-top: 4px;">
+                        Skill 文件格式: YAML frontmatter + Markdown 内容
+                    </div>
+                </div>
+                <input 
+                    type="file" 
+                    id="skillInput" 
+                    multiple 
+                    accept=".md"
+                    onchange="handleSkillUpload(event)"
+                >
+            </div>
+
+            <div class="form-group">
+                <label>📄 已加载的 Skills</label>
+                <div id="skillsList" class="skills-grid">
+                    <div style="color: #888; font-size: 12px; padding: 16px;">暂无加载的 Skills</div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>📋 Skill 文件格式示例</label>
+                <pre style="background: #f5f5f5; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px;">---
+name: code-review
+description: 提供代码审查和改进建议
+---
+
+# 代码审查 Skill
+
+## 目的
+检查代码质量并提供改进建议
+
+## 步骤
+1. 分析代码逻辑
+2. 检查命名规范
+3. 提供优化建议
+
+## 最佳实践
+- 遵循命名规范
+- 添加必要的注释
+- 处理边界情况</pre>
+            </div>
+
+            <div class="form-group">
+                <label>📂 上传其他文件（供 AI 分析）</label>
+                <div class="file-upload" onclick="document.getElementById('uploadInput').click()">
+                    <div style="font-size: 24px; margin-bottom: 8px;">📁</div>
+                    <div><strong>点击上传或拖拽文件</strong></div>
+                    <div style="font-size: 12px; color: #888; margin-top: 4px;">
+                        支持任何格式：代码文件、文本、配置等
+                    </div>
+                </div>
+                <input 
+                    type="file" 
+                    id="uploadInput" 
+                    multiple 
+                    onchange="handleFileUpload(event)"
+                >
+            </div>
+        </div>
+    </div>
+
+    <script src="skill-system.js"></script>
+    <script src="deepseek-demo.js"></script>
+    <script>
+        /**
+         * 切换标签页
+         */
+        function switchTab(tabName) {
+            // 隐藏所有标签页
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // 显示选中的标签页
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        /**
+         * 处理文件上传
+         */
+        function handleFileUpload(event) {
+            const files = event.target.files;
+            console.log(`已上传 ${files.length} 个文件:`, 
+                Array.from(files).map(f => f.name)
+            );
+        }
+
+        /**
+         * 拖拽上传支持
+         */
+        document.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        document.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const files = e.dataTransfer.files;
+            
+            // 分类处理文件
+            for (const file of files) {
+                if (file.name.toUpperCase() === 'SKILL.MD' || file.name.endsWith('.skill.md')) {
+                    document.getElementById('skillInput').files = new DataTransfer(
+                    ).addFile(file).files;
+                    handleSkillUpload({ target: { files: [file] } });
+                } else {
+                    // 其他文件
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    document.getElementById('uploadInput').files = dt.files;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
